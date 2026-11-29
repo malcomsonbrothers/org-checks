@@ -255,6 +255,11 @@ not the pull request total, so a promotion pull request made of reviewable
 slices passes while a squash of the same work fails. A failure names each
 oversized commit, its size and the limit.
 
+- A pure deletion counts 0: a commit whose every changed path is deleted
+  (text, binary or submodule), so removing a project needs no label. One
+  other change beside the deletions, even a rename, mode change or
+  submodule bump with no added lines, makes it an ordinary commit, counted
+  in full as before.
 - Never counted where its manifest sits beside it in the commit (at any
   depth): `Cargo.lock` (`Cargo.toml`), `bun.lock`, `package-lock.json`,
   `pnpm-lock.yaml`, `yarn.lock` (`package.json`) and `uv.lock`

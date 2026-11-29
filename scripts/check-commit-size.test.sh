@@ -31,7 +31,7 @@ lines 1001 Cargo.lock.rs; save; check HEAD~1; expect "only the exact lockfile na
 lines 1001 src/gen/Cargo.lock; save "feat: hidden lock"; check HEAD~1
 expect "a lockfile without its manifest counts" 1 'hidden lock: 1001 changed lines'
 git rm -q -r src Cargo.lock.rs; save; git rm -q web/yarn.lock; save "chore: drop yarn"; check HEAD~1
-expect "deleting a lockfile beside its manifest is exempt" 0 '0 changed lines (+3000 exempt): chore: drop yarn'
+expect "deleting a lockfile beside its manifest is exempt" 0 '0 changed lines (+3000 exempt) (pure deletion): chore: drop yarn'
 cfg 'exempt gen/**'; lines 1500 gen/x.rs; save; mkdir lib && git mv gen/x.rs lib/Cargo.lock; save "feat: move to lock"
 check HEAD~1; expect "renamed out of an exempt path into a bare lockfile counts in full" 1 'move to lock: 1500 changed lines'
 
@@ -92,6 +92,19 @@ git mv src/Cargo.lock src/main.rs; git mv gen/x.rs lib.rs; save "feat: launder"
 check base; expect "rename out of an exempt path counts the whole file" 1 'launder: 8000 changed lines'
 git reset -q --hard base; git mv src/Cargo.lock gen/Cargo.lock; git mv gen/x.rs gen/y.rs; save "chore: move generated"
 check base; expect "rename within exempt paths stays exempt" 0 '0 changed lines: chore: move generated'
+
+# A commit whose every change is a deletion counts 0; anything else beside it counts as before.
+gitlink() { git update-index --add --cacheinfo "160000,$(git rev-parse "$1"),$2" && git commit -q -m "${3:-sub}"; }
+repo deletes; lines 3000 old/a.rs; lines 500 b.rs; head -c 9000 /dev/urandom > old/x.bin; save; gitlink HEAD sub; git branch -q base
+git rm -q -r old sub; save "chore: drop old"; check HEAD~1
+expect "a pure deletion (text, binary, submodule) over the limit passes" 0 '0 changed lines (pure deletion): chore: drop old'
+gone() { git reset -q --hard base && git rm -q -r old; }
+gone; lines 1 b.rs y; save "chore: drop and edit"; check base; expect "deletion plus an edit fails" 1 'drop and edit: 3501 changed lines'
+gone; lines 1 c.rs; save "chore: drop and add"; check base; expect "deletion plus a 1-line addition fails" 1 'drop and add: 3001 changed lines'
+gone; git mv b.rs c.rs; echo extra >> c.rs; save "chore: drop and move"; check base
+expect "deletion plus a rename with an addition fails" 1 'drop and move: 3001 changed lines'
+gone; chmod +x b.rs; save "chore: drop and chmod"; check base; expect "deletion plus a mode change fails" 1 'drop and chmod: 3000 changed lines'
+gone; gitlink HEAD~2 sub "chore: drop and bump"; check base; expect "deletion plus a submodule bump fails" 1 'drop and bump: 3002 changed lines'
 
 # Binaries (fix 2): .gitattributes and NUL bytes cannot hide text; real binaries count by size
 # unless they are a listed format.

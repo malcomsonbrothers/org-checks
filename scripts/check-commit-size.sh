@@ -3,7 +3,7 @@
 # may change at most 1,000 lines (additions plus deletions, renames detected), not counting
 # lockfiles, real binaries of the listed formats or paths the repo exempts in .commit-size.
 # Other binaries count a line per 40 bytes; a merge counts what it adds beyond an automatic
-# merge; a path with a newline or tab, or an octopus merge, fails. Never skips.
+# merge; a pure deletion counts 0; a path with a newline or tab or an octopus merge fails. Never skips.
 #   check-commit-size.sh [BASE [TIP]]   commits in BASE..TIP (TIP defaults to HEAD)
 #   check-commit-size.sh --ci BASE TIP  the same, and .commit-size may not add exempt lines
 #                                       compared with BASE. COMMIT_SIZE_EXCEPTION=true (the
@@ -140,10 +140,10 @@ resolve_locks() {
   done
 }
 
-# Prints "<counted> <exempt> <paths with a tab>" for the rows in $tmp/rows. A binary (to git:
-# a NUL in the first 8,000 bytes) of a listed format is exempt; any other binary counts the
-# larger of its lines and one line per 40 bytes. A file renamed out of an exempt path counts
-# in full. Deleting a binary counts nothing.
+# Prints "<counted> <exempt> <tab paths> <pure>" for $tmp/rows. A binary (to git: a NUL in the
+# first 8,000 bytes) of a listed format is exempt; other binaries count the larger of lines and a
+# line per 40 bytes. A file renamed out of an exempt path counts in full. A pure deletion (no row
+# has a new blob: no addition, rename, copy, mode or submodule change) counts 0, as do binaries.
 tally() {
   awk -F '\t' '($1 == "W" || $5) && $4 !~ /^0+$/ { print $4 }' "$tmp/rows" | sort -u |
     while IFS= read -r sha; do
@@ -152,15 +152,16 @@ tally() {
     done > "$tmp/inspect"
   awk -F '\t' 'FILENAME == ARGV[1] { split($0, w, " "); nl[w[1]] = w[2]; by = int((w[3] + 39) / 40)
       size[w[1]] = by > w[2] ? by : w[2]; next }
+    { rows++; if ($4 !~ /^0+$/) live = 1 }
     $1 == "T" { tab++; next }
     $1 == "E" { sk += $5 ? size[$4] : $2 + $3; next }
     $5 && $6 { sk += size[$4]; next }
     $1 == "W" { cnt += $5 ? size[$4] : nl[$4]; next }
     { cnt += $5 ? size[$4] : $2 + $3 }
-    END { print cnt + 0, sk + 0, tab + 0 }' "$tmp/inspect" "$tmp/rows"
+    END { pure = rows && !live; print pure ? 0 : cnt + 0, sk + 0, tab + 0, pure + 0 }' "$tmp/inspect" "$tmp/rows"
 }
 
-ci=0
+ci=0 status=0
 if [ "${1:-}" = --ci ]; then ci=1; shift; fi
 case ${1:-} in -*) fail "usage: check-commit-size.sh [--ci] [BASE [TIP]]" ;; esac
 [ $# -le 2 ] || fail "usage: check-commit-size.sh [--ci] [BASE [TIP]]"
@@ -173,7 +174,6 @@ fi
 
 rules_at "$tip" > "$tmp/rules"
 
-status=0
 if grep -q '^X ' "$tmp/rules"; then sed -n 's/^X /[FAIL] /p' "$tmp/rules"; status=1; fi
 
 # A promotion (a pull request from this repository's staging branch, or the <project>/staging
@@ -203,11 +203,11 @@ while IFS= read -r c; do
     echo "[FAIL] $short $subject: a changed path contains a newline; rename it"; status=1; continue
   fi
   tr '\0' '\n' < "$tmp/d" | classify | resolve_locks "$c" > "$tmp/rows"
-  read -r n skipped tabs < <(tally)
+  read -r n skipped tabs pure < <(tally)
   if [ "$tabs" -gt 0 ]; then
     echo "[FAIL] $short $subject: $tabs changed path(s) contain a tab; rename them"; status=1; continue
   fi
-  note=""; [ "$skipped" -eq 0 ] || note=" (+$skipped exempt)"
+  note=""; [ "$skipped" -eq 0 ] || note=" (+$skipped exempt)"; [ "$pure" -eq 0 ] || note+=" (pure deletion)"
   if [ "$n" -le "$limit" ]; then
     echo "commit-size: $short $n changed lines$note: $subject"
   elif [ "${COMMIT_SIZE_EXCEPTION:-}" = true ]; then
