@@ -35,6 +35,9 @@ on:
     # ruleset ignores types and runs it only on opened, synchronize and reopened, so there, after
     # changing the file-lengths-exception label, re-run the failed check: it reads the labels live.
     types: [opened, synchronize, reopened, labeled, unlabeled]
+  # A merge queue runs every required workflow again on each group it builds, under the same check.
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
@@ -119,6 +122,16 @@ jobs:
           echo "fresh-clone: fetched $* into $dest${depth[*]:+ (${depth[*]})}${commit:+, checked out $commit}"
           CLONE
           chmod +x "$clone"
+          # A merge queue group: its head is every queued pull request combined, so measure every file
+          # there, which catches a file that grew in two pull requests at once. The shrink-only rule for
+          # .file-lengths judged each pull request with its own label, so the config is compared with
+          # the group's head itself, where no line is new.
+          if [ "$GITHUB_EVENT_NAME" = merge_group ]; then
+            "$clone" "$RUNNER_TEMP/pr" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --depth 1 --checkout "$PR_MERGE" "+$PR_MERGE:refs/check/queue"
+            echo "CURRENT_BASE=$PR_MERGE" >> "$GITHUB_ENV"
+            echo "::notice title=file-lengths::Merge queue group $PR_MERGE: every file is measured; .file-lengths additions were judged on each pull request."
+            exit 0
+          fi
           # The engine reads the pull request's merge commit (what actions/checkout gave it), and the
           # config files of its first parent (the base) and of the default branch, never with a filter.
           # Two commits of each are enough (the merge and its parents), except for a possible sync (the
@@ -162,6 +175,7 @@ jobs:
       # The label as it is now, read through the API, not from the event: gh pr create --label adds
       # labels just after the opened event, and a re-run replays the original event.
       - name: Read the file-lengths-exception label
+        if: github.event_name != 'merge_group'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

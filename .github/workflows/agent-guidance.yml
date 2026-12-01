@@ -5,6 +5,9 @@ name: Agent Guidance
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  # A merge queue runs every required workflow again on each group it builds, under the same check.
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read

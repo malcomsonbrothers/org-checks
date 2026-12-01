@@ -41,6 +41,9 @@ on:
     # ruleset ignores types and runs it only on opened, synchronize and reopened, so there, after
     # changing the commit-size-exception label, re-run the failed check: it reads the labels live.
     types: [opened, synchronize, reopened, labeled, unlabeled]
+  # A merge queue runs every required workflow again on each group it builds, under the same check.
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
@@ -52,9 +55,18 @@ jobs:
     runs-on: ${{ fromJSON((github.event.repository.visibility == 'private' || github.event.repository.visibility == 'internal') && '["self-hosted", "Linux", "light"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     steps:
+      # A merge queue group: this check judges single pull requests only and already ran on each one.
+      - name: Pass a merge queue group
+        if: github.event_name == 'merge_group'
+        run: |
+          echo "::notice title=commit-size::Nothing to check in a merge queue group: each commit's size is judged on its pull request, with its commit-size-exception label; queueing changes no commit's diff."
+          echo "## commit-size" >> "$GITHUB_STEP_SUMMARY"
+          echo "Merge queue group: each commit's size is judged on its pull request, with its commit-size-exception label; queueing changes no commit's diff." >> "$GITHUB_STEP_SUMMARY"
+
       # A new clone in the job's temporary directory, never the runner's reused workspace
       # (see scripts/fresh-clone.sh, embedded like the engine: paste it back after editing).
       - name: Fetch the pull request into a fresh clone
+        if: github.event_name != 'merge_group'
         env:
           FRESH_CLONE_TOKEN: ${{ github.token }}
           PR_MERGE: ${{ github.sha }}
@@ -166,6 +178,7 @@ jobs:
       # The label as it is now, read through the API, not from the event: gh pr create --label adds
       # labels just after the opened event, and a re-run replays the original event.
       - name: Read the commit-size-exception label
+        if: github.event_name != 'merge_group'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -178,6 +191,7 @@ jobs:
           echo "commit-size-exception label on the pull request: $value"
 
       - name: Check commit sizes
+        if: github.event_name != 'merge_group'
         working-directory: ${{ runner.temp }}/pr
         env:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}

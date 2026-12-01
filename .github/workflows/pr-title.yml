@@ -25,6 +25,9 @@ name: PR Title
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  # A merge queue runs every required workflow again on each group it builds, under the same check.
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
@@ -35,7 +38,16 @@ jobs:
     runs-on: ${{ fromJSON((github.event.repository.visibility == 'private' || github.event.repository.visibility == 'internal') && '["self-hosted", "Linux", "light"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 2
     steps:
+      # A merge queue group: this check judges single pull requests only and already ran on each one.
+      - name: Pass a merge queue group
+        if: github.event_name == 'merge_group'
+        run: |
+          echo "::notice title=pr-title::Nothing to check in a merge queue group: the title is judged on the pull request, and a queued group has no title of its own."
+          echo "## pr-title" >> "$GITHUB_STEP_SUMMARY"
+          echo "Merge queue group: the title is judged on the pull request, and a queued group has no title of its own." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Check the pull request title
+        if: github.event_name != 'merge_group'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
