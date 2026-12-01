@@ -15,14 +15,18 @@ name: No Stubs
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  # A merge queue runs every required workflow again on each group it builds, under the same check.
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
 
 jobs:
   no-stubs:
-    # endsWith also matches a/b/staging; the shell gate below keeps only one folder segment.
-    if: github.event.pull_request.base.ref == github.event.repository.default_branch || github.event.pull_request.base.ref == 'staging' || endsWith(github.event.pull_request.base.ref, '/staging')
+    # endsWith also matches a/b/staging; the shell gate below keeps only one folder segment. A merge
+    # queue group always runs: its head is every queued pull request combined, read like a merge commit.
+    if: github.event_name == 'merge_group' || github.event.pull_request.base.ref == github.event.repository.default_branch || github.event.pull_request.base.ref == 'staging' || endsWith(github.event.pull_request.base.ref, '/staging')
     runs-on: ${{ fromJSON((github.event.repository.visibility == 'private' || github.event.repository.visibility == 'internal') && '["self-hosted", "Linux", "light"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     steps:
@@ -104,9 +108,11 @@ jobs:
         working-directory: ${{ runner.temp }}/pr
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
+          QUEUE_BASE_REF: ${{ github.event.merge_group.base_ref }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = merge_group ]; then BASE_REF=${QUEUE_BASE_REF#refs/heads/}; fi
           if [ "$BASE_REF" != "$DEFAULT_BRANCH" ] && ! [[ $BASE_REF =~ ^([^/]+/)?staging$ ]]; then
             echo "no-stubs: $BASE_REF is not a protected branch: nothing to check"; exit 0
           fi
