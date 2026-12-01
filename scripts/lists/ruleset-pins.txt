@@ -3,14 +3,14 @@
 # bump it here in the same change. scripts/check-ruleset-pins.sh (run daily by stale-pins.yml)
 # fails while a pinned file differs from master, and, given the live ruleset, while this list
 # differs from it.
-.github/workflows/file-lengths.yml 4ae7156443d0728e2c2eca0b616597f71ee17feb
-.github/workflows/pr-title.yml 13e53a5b9ec408a710b656344045bea180dcb949
-.github/workflows/crate-tokens.yml 4ae7156443d0728e2c2eca0b616597f71ee17feb
-.github/workflows/commit-size.yml 4ae7156443d0728e2c2eca0b616597f71ee17feb
-.github/workflows/path-collisions.yml 97138a0ee47c25cd356dc50df3ad5892638fab0f
-.github/workflows/no-binaries.yml e5fa3d2297487fb11841031ae0241d82047961f7
-.github/workflows/agent-guidance.yml a120e52199814932888aaf9153de0a3ce37c0718
-.github/workflows/no-stubs.yml 19c294751923f9b4f6fe7b27f91a1606adefbeb1
+.github/workflows/file-lengths.yml bc296d85837e2b317e600908cee8eb4595c53ade
+.github/workflows/pr-title.yml bc296d85837e2b317e600908cee8eb4595c53ade
+.github/workflows/crate-tokens.yml bc296d85837e2b317e600908cee8eb4595c53ade
+.github/workflows/commit-size.yml bc296d85837e2b317e600908cee8eb4595c53ade
+.github/workflows/path-collisions.yml bc296d85837e2b317e600908cee8eb4595c53ade
+.github/workflows/no-binaries.yml bc296d85837e2b317e600908cee8eb4595c53ade
+.github/workflows/agent-guidance.yml bc296d85837e2b317e600908cee8eb4595c53ade
+.github/workflows/no-stubs.yml bc296d85837e2b317e600908cee8eb4595c53ade
 # Not in the ruleset (candidates only; adding them is an owner step):
 # .github/workflows/commit-count.yml
 # .github/workflows/org-hooks.yml
