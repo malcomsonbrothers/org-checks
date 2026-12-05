@@ -476,25 +476,23 @@ jobs:
                   paths = sorted(set(filter(None, out.decode("utf-8", "surrogateescape").split("\0"))))
               units = discover(paths, reader) if units is None else units
               exempt_res = [glob_re(g) for g in exempt]
-              owners, texts, kinds = [], [], []
               counted = units if selected is None else units & set(selected)
+              counts = {u: [0, 0, 0] for u in counted}
+              enc = None
               for p in paths:
                   u = owner(p, units)
                   if u not in counted:
                       continue
                   text = source_text(p, exempt_res, reader)
-                  if text is not None:
-                      texts.append(text)
-                      owners.append(u)
-                      kinds.append(2 if migration(p) else 0)
-              counts = {u: [0, 0, 0] for u in counted}
-              if texts:
-                  import tiktoken
+                  if text is None:
+                      continue
+                  if enc is None:
+                      import tiktoken
 
-                  enc = tiktoken.get_encoding("o200k_base")
-                  for u, k, toks in zip(owners, kinds, enc.encode_ordinary_batch(texts, num_threads=1)):
-                      counts[u][k] += len(toks)
-                      counts[u][1] += not k
+                      enc = tiktoken.get_encoding("o200k_base")
+                  k = 2 if migration(p) else 0
+                  counts[u][k] += len(enc.encode_ordinary(text))
+                  counts[u][1] += not k
               return {(u if raw_keys else escape(u)): ((raw * 3 + 1) // 2, files, (mig * 3 + 1) // 2)
                       for u, (raw, files, mig) in counts.items()}
 
@@ -825,16 +823,27 @@ jobs:
             if [ "$status" -le 1 ] || [ "$attempt" -eq 2 ]; then break; fi
             printf '%s\n' "$out" "crate-tokens: exit $status, not a verdict; retrying once"
           done
+          if [ "$status" -eq 137 ]; then
+            echo '::error title=crate-tokens::infrastructure: out of memory, re-run'
+          elif [ "$status" -gt 1 ]; then
+            echo "::error title=crate-tokens::infrastructure: no verdict (exit $status), re-run"
+          fi
           printf '%s\n' "$out"
           printf '%s\n' "$out" | sed -n -e 's/%/%25/g' \
             -e "s/^\[FAIL\] \([^:]*\): \(.*\)$/::error title=crate-tokens::\1: \2/p" \
             -e "s/^\[WARN\] \([^:]*\): \(.*\)$/::warning title=crate-tokens::\1: \2/p"
           {
             echo "## Crate tokens"
-            if [ "$status" -eq 0 ]; then echo "Every crate and package is within its budget."; else
+            if [ "$status" -eq 0 ]; then
+              echo "Every crate and package is within its budget."
+            elif [ "$status" -eq 1 ]; then
               echo "Violations (exit $status). Split oversized units. New or raised allowances are never permitted."
               echo "Touched grandfathered units must strictly shrink and ratchet or remove their rows."
               echo "See the malcomsonbrothers/org-checks README for the shared range command."
+            elif [ "$status" -eq 137 ]; then
+              echo "infrastructure: out of memory, re-run. No token-budget verdict was produced."
+            else
+              echo "infrastructure: no verdict (exit $status), re-run."
             fi
             echo '```'
             printf '%s\n' "$out"
