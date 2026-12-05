@@ -5,7 +5,7 @@
 # differs from it.
 .github/workflows/file-lengths.yml bc296d85837e2b317e600908cee8eb4595c53ade
 .github/workflows/pr-title.yml bc296d85837e2b317e600908cee8eb4595c53ade
-.github/workflows/crate-tokens.yml bc296d85837e2b317e600908cee8eb4595c53ade
+.github/workflows/crate-tokens.yml ff2eb390b57346a7833c4218699385f441cb80ca
 .github/workflows/commit-size.yml bc296d85837e2b317e600908cee8eb4595c53ade
 .github/workflows/path-collisions.yml bc296d85837e2b317e600908cee8eb4595c53ade
 .github/workflows/no-binaries.yml bc296d85837e2b317e600908cee8eb4595c53ade
