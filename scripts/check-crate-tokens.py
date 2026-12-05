@@ -270,25 +270,23 @@ def measure(exempt, paths=None, reader=None, units=None, selected=None, *, raw_k
         paths = sorted(set(filter(None, out.decode("utf-8", "surrogateescape").split("\0"))))
     units = discover(paths, reader) if units is None else units
     exempt_res = [glob_re(g) for g in exempt]
-    owners, texts, kinds = [], [], []
     counted = units if selected is None else units & set(selected)
+    counts = {u: [0, 0, 0] for u in counted}
+    enc = None
     for p in paths:
         u = owner(p, units)
         if u not in counted:
             continue
         text = source_text(p, exempt_res, reader)
-        if text is not None:
-            texts.append(text)
-            owners.append(u)
-            kinds.append(2 if migration(p) else 0)
-    counts = {u: [0, 0, 0] for u in counted}
-    if texts:
-        import tiktoken
+        if text is None:
+            continue
+        if enc is None:
+            import tiktoken
 
-        enc = tiktoken.get_encoding("o200k_base")
-        for u, k, toks in zip(owners, kinds, enc.encode_ordinary_batch(texts, num_threads=1)):
-            counts[u][k] += len(toks)
-            counts[u][1] += not k
+            enc = tiktoken.get_encoding("o200k_base")
+        k = 2 if migration(p) else 0
+        counts[u][k] += len(enc.encode_ordinary(text))
+        counts[u][1] += not k
     return {(u if raw_keys else escape(u)): ((raw * 3 + 1) // 2, files, (mig * 3 + 1) // 2)
             for u, (raw, files, mig) in counts.items()}
 
