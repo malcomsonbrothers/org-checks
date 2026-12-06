@@ -228,7 +228,6 @@ run runners
 [ "$out" = "$(printf '%s\n' "agent-guidance.yml:$hybrid" \
   "commit-count.yml:$hybrid" "commit-size.yml:$hybrid" \
   "crate-tokens.yml:$hybrid" "file-lengths.yml:$hybrid" "no-binaries.yml:$hybrid" "no-stubs.yml:$hybrid" \
-  "org-hooks.yml:$hybrid" \
   "path-collisions.yml:$hybrid" \
   "pr-title.yml:$hybrid" "stale-pins.yml:    runs-on: ubuntu-latest" "tests.yml:    runs-on: ubuntu-latest")" ] && rc=0 || rc=1
 expect "every workflow runs on its intended runner and no other" 0
