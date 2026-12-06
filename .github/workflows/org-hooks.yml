@@ -113,9 +113,9 @@ jobs:
         working-directory: ${{ runner.temp }}/pr
         env:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          GUARD_BLOB: f7a3e74a28d3b0b87e6a5f2125920f2641099c54
+          GUARD_BLOB: daed905fbbd35c1ed7774c82b59b7daf24aa1eca
           # Accepted only without projects/; remove at the next pin bump after 2026-11-06.
-          GUARD_BLOB_PREVIOUS: 80d5e1d7d2c691067209aeb812cea054ddc8e1b3
+          GUARD_BLOB_PREVIOUS: f7a3e74a28d3b0b87e6a5f2125920f2641099c54
         run: |
           set -euo pipefail
           guard=.githooks/org/pre-push-guards.sh

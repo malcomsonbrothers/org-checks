@@ -9,8 +9,8 @@
 # branch already gave staging, however old, and the default branch's own commits: a sync of it
 # into swarm/run is not a release, and staging takes them by a merge-commit sync. Rebase merges
 # rewrite SHAs and slices may combine commits, so neither ancestry nor patch identity marks a
-# released swarm/run commit; the committer date does: that of the newest non-merge commit on the
-# release ref's first-parent chain (for a project, the newest such commit touching
+# released swarm/run commit; the committer date does: that of the newest non-merge commit reachable
+# from the release ref, so merge-commit slices count too (for a project, the newest one touching
 # projects/<project>/). With none, the head's date counts.
 # Warns at 80, refuses at 150.
 # A repo's .release-guard (read at the pushed commit) may lower either: "warn N", "refuse N";
@@ -43,7 +43,7 @@ while read -r _local_ref local_sha remote_ref _remote_sha; do
   for c in "$default" "refs/remotes/$remote/main" "refs/remotes/$remote/master"; do
     if [ -n "$c" ] && git rev-parse -q --verify "$c^{commit}" >/dev/null; then base=$c; break; fi
   done
-  since=$(git log -1 --first-parent --no-merges --format=%cI "$release" -- ${p:+"projects/$p"})
+  since=$(git log -1 --no-merges --format=%cI "$release" -- ${p:+"projects/$p"})
   [ -n "$since" ] || since=$(git log -1 --format=%cI "$release")
   w=$warn r=$refuse
   while read -r key value rest; do
