@@ -496,42 +496,6 @@ squashed. Release more often or split the pull request. The
 `commit-count-exception` label allows more; close and reopen the pull
 request after adding it.
 
-## Org hooks
-
-Candidate required workflow: `.github/workflows/org-hooks.yml`.
-It is not in any ruleset yet. On pull requests into the
-default branch, `staging` or `<project>/staging`, every repository must ship
-`.githooks/org/pre-push-guards.sh` identical to this repository's
-`scripts/hooks/pre-push-guards.sh`, and an executable `.githooks/pre-push`
-that calls it. To install or update, at the repository root, then commit
-`.githooks`:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/malcomsonbrothers/org-checks/master/scripts/install-hooks.sh | bash
-git config core.hooksPath .githooks   # once per clone
-```
-
-The guard is local only, so the swarm never waits for CI. A push to
-`swarm/run` counts the non-merge commits `origin/staging` (else the default
-branch) lacks, made since its newest release was committed: the newest
-non-merge commit on its first-parent chain, so a sync merge of the default
-branch into staging is not a release, and what it brought in is not counted. This assumes releases land as rebase
-merges: a release landed as a merge commit, or a slice touching nothing under
-`projects/<project>/`, makes it overcount. From 80 it warns, from 150 it
-refuses the push. Cut a staging release to clear it, and `git fetch` if
-`origin/staging` is stale. A repository's `.release-guard` may only lower
-the thresholds, with `warn <n>` and `refuse <n>` lines. A push to
-`<project>/swarm/run` counts against `origin/<project>/staging` the same
-way when the pushed commit has a `projects/<project>/` folder (its newest
-release being the newest such commit touching `projects/<project>/`), and
-`projects/<project>/.release-guard` may lower its thresholds too. In a
-repository without `projects/` the check also accepts the previous guard
-(`GUARD_BLOB_PREVIOUS`, until the next pin bump after 2026-11-05), which
-guards it the same way but also counts commits a sync of the default branch brought in; otherwise every repository must reinstall when the
-guard changes here and the ruleset pin moves. After changing `scripts/hooks/pre-push-guards.sh`, update
-`GUARD_BLOB` in `org-hooks.yml` and run `scripts/install-hooks.sh` here;
-`scripts/check-org-hooks-pin.sh` fails until both match.
-
 ## Monorepos
 
 A repository holding several projects keeps each under `projects/<project>/`
@@ -549,7 +513,7 @@ folder's config.
 - Each file may only shrink against the same file at the base, so moving
   a row to another file counts as a new row there.
 - `<project>/staging` (one folder segment) is a staging branch for the
-  commit count and the org hooks check, and for the promotion rule when
+  commit count, and for the promotion rule when
   the base has `projects/<project>/`.
 - Precondition before a ruleset pins this version: `refs/heads/*/staging`
   carries the same ruleset as `staging` (pull requests required), and
@@ -578,8 +542,8 @@ between jobs, so another job can leave it as a blob-less (filtered) or
 shallow clone. `actions/checkout` reuses such a `.git`, and a check that
 later needs a missing blob fails because the job can no longer fetch it.
 So `commit-size.yml`, `file-lengths.yml`, `crate-tokens.yml`,
-`path-collisions.yml`, `no-binaries.yml`, `no-stubs.yml`, `agent-guidance.yml` and
-`org-hooks.yml` never use
+`path-collisions.yml`, `no-binaries.yml`, `no-stubs.yml` and `agent-guidance.yml`
+never use
 the workspace: `scripts/fresh-clone.sh`, embedded between `<<'CLONE'` and
 `CLONE` like the engines, fetches the pull request into a new repository
 under `$RUNNER_TEMP`, never with a filter, using the job token through an
@@ -588,8 +552,8 @@ size and no-binaries checks fetch the full history of the merge commit and
 head (fork heads come through the base repository); the file length and
 crate token checks initially fetch only the merge commit and its parents,
 two commits deep (crate tokens fetches complete history only for candidate
-allowance additions), the path collision and no-stubs checks only the merge commit, and the org hooks
-check only the pull request head, one commit deep. `scripts/fresh-clone.test.sh`
+allowance additions), and the path collision and no-stubs checks only the merge commit.
+`scripts/fresh-clone.test.sh`
 replays the blob-less workspace failure and fails while a workflow's copy
 differs from the script.
 

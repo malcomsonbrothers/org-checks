@@ -13,4 +13,3 @@
 .github/workflows/no-stubs.yml bc296d85837e2b317e600908cee8eb4595c53ade
 # Not in the ruleset (candidates only; adding them is an owner step):
 # .github/workflows/commit-count.yml
-# .github/workflows/org-hooks.yml
