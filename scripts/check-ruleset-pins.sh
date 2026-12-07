@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
 # Fails while a required workflow pinned by the org ruleset lags this repository's master: the
 # file at the pinned commit differs from master's copy, or the pin is not an ancestor of master.
-# The pins come from scripts/lists/ruleset-pins.txt; with --ruleset (the JSON of
-# GET /orgs/{org}/rulesets/{id}) it also fails while that list differs from the live ruleset.
+# The pins come from scripts/lists/ruleset-pins.txt; each --ruleset (the JSON of
+# GET /orgs/{org}/rulesets/{id}) must match that same list. Repeat for all rulesets,
+# including the staging and evaluate-only rulesets; one match cannot hide another's drift.
 # Run in a clone with master's full history. Writes ::error lines, and a table to
 # $GITHUB_STEP_SUMMARY when set.
-# Usage: scripts/check-ruleset-pins.sh [--manifest FILE] [--ruleset FILE] [--ref REF]
+# Usage: scripts/check-ruleset-pins.sh [--manifest FILE] [--ruleset FILE ...] [--ref REF]
 #        [--repo-id ID]
 set -euo pipefail
-manifest='' ruleset='' ref=master repo_id=1407359561
+manifest='' ref=master repo_id=1407359561
+rulesets=()
 while [ $# -gt 0 ]; do
   case $1 in
     --manifest) manifest=${2-} ;;
-    --ruleset) ruleset=${2-} ;;
+    --ruleset) rulesets+=("${2-}") ;;
     --ref) ref=${2-} ;;
     --repo-id) repo_id=${2-} ;;
-    *) echo "usage: $0 [--manifest FILE] [--ruleset FILE] [--ref REF] [--repo-id ID]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--manifest FILE] [--ruleset FILE ...] [--ref REF] [--repo-id ID]" >&2; exit 2 ;;
   esac
   shift 2 || { echo "$0: $1 needs a value" >&2; exit 2; }
 done
@@ -37,18 +39,19 @@ bad=$(awk 'NF != 2 || $2 !~ /^[0-9a-f]{40}$/' <<<"$pins")
 dupes=$(awk '{ print $1 }' <<<"$pins" | uniq -d)
 [ -z "$dupes" ] || { echo "$0: path(s) listed twice in $manifest: $dupes" >&2; exit 2; }
 
-if [ -n "$ruleset" ]; then
+for ruleset in "${rulesets[@]}"; do
+  label=$(jq -r '"\(.name // "unnamed") (\(.id // "unknown"))"' "$ruleset")
   live=$(jq -r --argjson id "$repo_id" '.rules[] | select(.type == "workflows") | .parameters.workflows[]
     | select(.repository_id == $id) | "\(.path) \(.sha)"' "$ruleset" | LC_ALL=C sort)
   if [ "$live" != "$pins" ]; then
-    while read -r p s; do [ -z "$p" ] || fail ruleset-pins "the live ruleset pins $p at $s but the manifest does not; update $(basename "$manifest")" \
-      "| \`$p\` | manifest differs from ruleset | \`$s\` (ruleset) | update the manifest |"; done < <(comm -13 <(printf '%s\n' "$pins") <(printf '%s\n' "$live"))
-    while read -r p s; do [ -z "$p" ] || fail ruleset-pins "the manifest pins $p at $s but the live ruleset does not; update the ruleset or the manifest" \
-      "| \`$p\` | manifest differs from ruleset | \`$s\` (manifest) | update the ruleset or the manifest |"; done < <(comm -23 <(printf '%s\n' "$pins") <(printf '%s\n' "$live"))
+    while read -r p s; do [ -z "$p" ] || fail ruleset-pins "the live ruleset pins $p at $s but the manifest does not; update $(basename "$manifest") ($label)" \
+      "| \`$p\` | manifest differs from $label | \`$s\` (ruleset) | update the manifest |"; done < <(comm -13 <(printf '%s\n' "$pins") <(printf '%s\n' "$live"))
+    while read -r p s; do [ -z "$p" ] || fail ruleset-pins "the manifest pins $p at $s but the live ruleset does not; update the ruleset or the manifest ($label)" \
+      "| \`$p\` | manifest differs from $label | \`$s\` (manifest) | update the ruleset or the manifest |"; done < <(comm -23 <(printf '%s\n' "$pins") <(printf '%s\n' "$live"))
   else
-    echo "ruleset-pins: the manifest matches the live ruleset"
+    echo "ruleset-pins: the manifest matches the live ruleset $label"
   fi
-fi
+done
 
 while read -r path sha; do
   [ -n "$path" ] || continue
@@ -74,7 +77,7 @@ if [ "$status" -ne 0 ]; then
   { echo "## Required workflow pins lag $ref"; echo
     echo "| Workflow | Problem | Pinned | Bump to |"; echo "| --- | --- | --- | --- |"
     printf '%s\n' "${rows[@]}"; echo
-    echo "Bump each pin in org ruleset 24585672 and in \`scripts/lists/ruleset-pins.txt\`."; } >> "$summary"
+    echo "Bump each pin in every org ruleset referencing these workflows (including 24585672, staging and shadow) and in \`scripts/lists/ruleset-pins.txt\`."; } >> "$summary"
 else
   echo "ruleset-pins: ok ($(grep -c . <<<"$pins") pins, $ref at $master)"
 fi

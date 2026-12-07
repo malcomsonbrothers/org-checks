@@ -610,17 +610,39 @@ running the previously pinned version.
 
 ### Stale ruleset pins
 
-`scripts/lists/ruleset-pins.txt` lists each required workflow and the commit
-org ruleset 24585672 pins it at (`<workflow path> <sha>`). When you bump a
-pin in the ruleset, bump it there in the same change. `.github/workflows/stale-pins.yml`
-runs `scripts/check-ruleset-pins.sh` daily on master (GitHub-hosted, and on
-demand): it fails while a pinned workflow file differs from master's copy or
-a pin is not an ancestor of master, naming the commit to bump to, and GitHub
-emails the failure. Reading the live ruleset needs "Organization
-administration: read", which the job token lacks, so the list is checked
-against it only when the repository secret `RULESET_READ_TOKEN` (a
-fine-grained token or GitHub App token with that permission on
-malcomsonbrothers) is set; otherwise the run warns that the list is
-unverified. This secret is for this repository's own scheduled job only; no
-required check ever uses it. Locally:
-`scripts/check-ruleset-pins.sh --ruleset <(gh api orgs/malcomsonbrothers/rulesets/24585672)`.
+`scripts/lists/ruleset-pins.txt` is the shared list of required workflows
+and commits (`<workflow path> <sha>`). Keep every org ruleset referencing
+these workflows in step, including 24585672 (`org-checks-required`), the
+other repositories' staging ruleset and mb's evaluate-only shadow copy
+when present. When you bump a pin, update every copy and the list together.
+The two-column format stays unchanged for git-only consumers.
+
+`.github/workflows/stale-pins.yml` runs `scripts/check-ruleset-pins.sh`
+daily on master (GitHub-hosted, and on demand). It discovers org branch
+rulesets, fetches each definition and checks every one referencing this
+repository's workflows, irrespective of name or enforcement mode. It
+always checks 24585672 too. A new staging ruleset needs no hard-coded ID.
+Each ruleset must independently match the shared list: matching one cannot
+hide drift in another. The check also fails while a pinned workflow file
+differs from master's copy or a pin is not an ancestor of master, naming
+the commit to bump to, and GitHub emails the failure.
+
+Reading live rulesets needs "Organization administration: read", which
+the job token lacks, so live verification requires the repository secret
+`RULESET_READ_TOKEN` (a fine-grained token or GitHub App token with that
+permission on malcomsonbrothers). Without it, the run warns that the list
+is unverified; discovery or fetch errors with a token fail the job rather
+than silently skipping a ruleset. This secret is for this repository's own
+scheduled job only; no required check ever uses it. Locally, repeat the
+option for every saved `GET /orgs/malcomsonbrothers/rulesets/{id}` response:
+
+```sh
+scripts/check-ruleset-pins.sh --ruleset required.json --ruleset staging.json
+```
+
+After the MAL-966 cutover, mb's bare `staging` is guarded by the staging
+lander, not required Actions workflows. The lander reads this same pin
+list with git and runs the pinned engines locally. Other repositories'
+`staging` branches and mb's production branch keep their required Actions
+checks. Before cutover, mb uses bridge PRs with the required Actions
+workflows still enforced; the prepared change does not alter any ruleset.

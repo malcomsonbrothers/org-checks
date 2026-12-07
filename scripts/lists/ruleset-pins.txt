@@ -1,8 +1,10 @@
-# Required workflows pinned by the org ruleset 24585672 (org-checks-required), one per line:
-# <workflow path> <pinned commit>. Keep this in step with the ruleset: when a pin is bumped there,
-# bump it here in the same change. scripts/check-ruleset-pins.sh (run daily by stale-pins.yml)
-# fails while a pinned file differs from master, and, given the live ruleset, while this list
-# differs from it.
+# Shared pins for every org ruleset referencing these workflows, one per line:
+# <workflow path> <pinned commit>. This includes 24585672 (org-checks-required), the other
+# repositories' staging ruleset and mb's evaluate-only shadow copy when present. Keep every
+# copy in step: bump all rulesets and this list together. stale-pins.yml discovers their IDs;
+# scripts/check-ruleset-pins.sh accepts a repeated --ruleset FILE and checks each independently.
+# It fails while a pinned file differs from master or any supplied ruleset differs from this
+# list. Keep the two-column format: mb's staging lander reads this file with git, not the API.
 .github/workflows/file-lengths.yml bc296d85837e2b317e600908cee8eb4595c53ade
 .github/workflows/pr-title.yml bc296d85837e2b317e600908cee8eb4595c53ade
 .github/workflows/crate-tokens.yml ff2eb390b57346a7833c4218699385f441cb80ca
